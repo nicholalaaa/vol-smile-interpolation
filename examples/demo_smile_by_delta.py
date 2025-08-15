@@ -9,39 +9,51 @@ def synthetic_vol(delta):
 
 
 def main():
-    rng = np.random.default_rng(0)
-    delta_nodes = np.array([0.1, 0.25, 0.5, 0.75, 0.9])
-    vol_nodes = synthetic_vol(delta_nodes) + rng.normal(0, 0.001, size=delta_nodes.size)
+    delta_nodes_pct = [86.03543, 81.03543, 76.03543, 61.0354, 50.0, 25.0, 10.0, 5.0, 0.0]
+    vol_nodes_pct = [20.14, 18.64, 17.14, 15.64, 14.28, 15.04, 15.74, 16.44, 17.14]
+    target_delta_pct = 45.0
 
-    grid = np.linspace(0.1, 0.9, 200)
+    delta_nodes = np.array(delta_nodes_pct, dtype=float) / 100.0
+    vol_nodes = np.array(vol_nodes_pct, dtype=float)
+    target = float(target_delta_pct) / 100.0
+
+    idx = np.argsort(delta_nodes)
+    delta_nodes = delta_nodes[idx]
+    vol_nodes = vol_nodes[idx]
 
     lin = SmileByDelta(delta_nodes, vol_nodes, method="linear")
     nev = SmileByDelta(delta_nodes, vol_nodes, method="neville")
     spl = SmileByDelta(delta_nodes, vol_nodes, method="spline", spline_bc="natural")
 
-    y_lin = lin(grid)
-    y_nev = nev(grid)
-    y_spl = spl(grid)
-    y_true = synthetic_vol(grid)
+    v_lin = float(lin(target))
+    v_nev = float(nev(target))
+    v_spl = float(spl(target))
 
-    plt.figure(figsize=(8, 5))
-    plt.plot(grid, y_true, label="True (synthetic)", linewidth=2, alpha=0.8)
-    plt.plot(grid, y_lin, label="Linear")
-    plt.plot(grid, y_nev, label="Neville (poly)")
-    plt.plot(grid, y_spl, label="Cubic spline (natural)")
-    plt.scatter(delta_nodes, vol_nodes, c="k", s=35, zorder=3, label="Nodes")
-    plt.xlabel("Delta (call)")
-    plt.ylabel("Implied Volatility")
-    plt.title("Smile interpolation by delta: Linear vs Neville vs Cubic spline")
+    print("Input nodes (delta%, vol%):")
+    for d, v in zip(delta_nodes*100, vol_nodes):
+        print(f"  {d:6.2f} , {v:6.2f}")
+
+    print(f"\nTarget delta: {target_delta_pct:.2f}%")
+    print("Interpolated volatilities (percent):")
+    print(f"  Linear : {v_lin:.4f}%")
+    print(f"  Neville: {v_nev:.4f}%")
+    print(f"  Spline : {v_spl:.4f}%")
+
+    # Plot
+    grid = np.linspace(delta_nodes.min(), delta_nodes.max(), 400)
+    plt.figure(figsize=(8,5))
+    plt.scatter(delta_nodes*100, vol_nodes, c='k', s=35, label='HW nodes')
+    plt.plot(grid*100, lin(grid),   label='Linear')
+    plt.plot(grid*100, nev(grid),   label='Neville')
+    plt.plot(grid*100, spl(grid),   label='Cubic spline (natural)')
+    plt.axvline(target_delta_pct, color='gray', linestyle='--', linewidth=1)
+    plt.scatter([target_delta_pct], [v_spl], c='tab:red', s=40, zorder=3, label='Target (spline)')
+    plt.xlabel('Delta (%)')
+    plt.ylabel('Implied Volatility (%)')
+    plt.title('Smile interpolation by delta with HW nodes')
     plt.legend()
     plt.tight_layout()
     plt.show()
-
-    def rmse(a, b): return float(np.sqrt(np.mean((a-b)**2)))
-    print("RMSE vs synthetic curve:")
-    print(f"  Linear : {rmse(y_lin, y_true):.6f}")
-    print(f"  Neville: {rmse(y_nev, y_true):.6f}")
-    print(f"  Spline : {rmse(y_spl, y_true):.6f}")
 
 
 if __name__ == "__main__":
